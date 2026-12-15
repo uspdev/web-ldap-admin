@@ -30,26 +30,29 @@ class ViewServiceProvider extends ServiceProvider
 
         // Using closure based composers...
         View::composer('*', function ($view) {
-            // Menu dinâmico solicita conta admin
-            $menuContaAdmin = [
-                'text' => 'Solicitação de Conta de Administrador',
-                'url' => 'solicita',
-                'can' => 'ninguem',
-            ];
-
-            if (config('web-ldap-admin.solicitaContaAdmin') == 1) {
-                $menuContaAdmin['can'] = 'user';
-                \UspTheme::addMenu('solicitaContaAdmin', $menuContaAdmin);
-            } elseif (config('web-ldap-admin.solicitaContaAdmin') == 2) {
-                $menuContaAdmin['can'] = 'servidor';
-                \UspTheme::addMenu('solicitaContaAdmin', $menuContaAdmin);
-            }
-
-            if (config('web-ldap-admin.solicitaContaAdmin') != 0) {
-                \UspTheme::addMenu('solicitasAdmin', [
-                    'text' => 'Solicitações de Administrador',
-                    'url' => 'solicitas',
-                    'can' => 'admin',
+            // Menu dinâmico "Administrador do computador": só aparece se o recurso estiver habilitado
+            $modo = (int) config('web-ldap-admin.solicitaContaAdmin');
+            if ($modo !== 0) {
+                \UspTheme::addMenu('solicitaContaAdmin', [
+                    'text' => 'Administrador do computador',
+                    'can' => 'user',
+                    'submenu' => [
+                        [
+                            'text' => 'Solicitar acesso',
+                            'url' => 'solicita',
+                            'can' => $modo === 2 ? 'servidor' : 'user',
+                        ],
+                        [
+                            'text' => 'Minhas solicitações',
+                            'url' => 'solicitas/minhas',
+                            'can' => 'user',
+                        ],
+                        [
+                            'text' => 'Todas as solicitações',
+                            'url' => 'solicitas',
+                            'can' => 'admin',
+                        ],
+                    ],
                 ]);
             }
 

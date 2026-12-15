@@ -18,6 +18,7 @@
           <th>Justificativa</th>
           <th>Solicitado em</th>
           <th>Expira em</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
@@ -37,9 +38,16 @@
                 <span class="badge badge-warning">aguardando remoção</span>
               @endif
             </td>
+            <td class="text-right">
+              <form method="POST" action="{{ url('solicitas/' . $s->id . '/revogar') }}"
+                onsubmit="return confirm('Revogar agora o acesso de administrador deste usuário?')">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-danger text-nowrap"><i class="fas fa-user-slash"></i> Revogar</button>
+              </form>
+            </td>
           </tr>
         @empty
-          <tr><td colspan="6" class="text-center text-muted">Nenhuma solicitação vigente.</td></tr>
+          <tr><td colspan="7" class="text-center text-muted">Nenhuma solicitação vigente.</td></tr>
         @endforelse
       </tbody>
     </table>
@@ -74,7 +82,11 @@
             <td><code>{{ $s->grupoLdap() }}</code></td>
             <td style="white-space: pre-wrap">{{ $s->justificativa }}</td>
             <td>{{ $s->created_at->format('d/m/Y H:i') }}</td>
-            <td>{{ ($s->revogado_em ?? $s->updated_at)->format('d/m/Y H:i') }}</td>
+            <td>{{ ($s->revogado_em ?? $s->updated_at)->format('d/m/Y H:i') }}
+              @if ($s->encerradaAntesDoPrazo())
+                <br><span class="badge badge-danger">encerrada antes do prazo</span>
+              @endif
+            </td>
           </tr>
         @empty
           <tr><td colspan="6" class="text-center text-muted">Nenhuma solicitação encerrada.</td></tr>

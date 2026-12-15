@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Auth;
 use App\Models\Solicita;
 use App\Ldap\Group as LdapGroup;
@@ -106,12 +108,6 @@ class SolicitaController extends Controller
         $groupname = Solicita::grupoParaComputador($computerName);
         $group = LdapGroup::createOrUpdate($groupname, !$porComputador);
 
-        if(!$user->groups()->exists($group)){
-            $group->members()->attach($user);
-        }
-
-        // grava somente depois de conceder no LDAP: se o LDAP falhar,
-        // o usuário não fica bloqueado por uma solicitação que não valeu
         $horas = Solicita::horas();
         $solicita = new Solicita;
         $solicita->expired = false;
@@ -120,7 +116,15 @@ class SolicitaController extends Controller
         $solicita->grupo = $groupname;
         $solicita->expira_em = now()->addHours($horas);
         $solicita->user_id = auth()->user()->id;
-        $solicita->save();
+
+        // grava antes de conceder: se a gravação falhar, ninguém fica no grupo sem uma
+        // solicitação que o remova depois; se o LDAP falhar, a gravação é desfeita
+        DB::transaction(function () use ($solicita, $user, $group) {
+            $solicita->save();
+            if (!$user->groups()->exists($group)) {
+                $group->members()->attach($user);
+            }
+        });
 
         request()->session()->flash('alert-info',
             'Privilégio administrativo concedido no equipamento: ' . $computerName .
@@ -129,6 +133,75 @@ class SolicitaController extends Controller
             ' (até ' . $solicita->expira_em->format('d/m/Y H:i') . ').');
 
         return redirect('/');
+    }
+
+    /**
+     * Solicitações do próprio usuário
+     */
+    public function minhas()
+    {
+        $this->authorize('user');
+
+        \UspTheme::activeUrl('solicitas/minhas');
+
+        return view('solicita.minhas', [
+            'solicitacoes' => Solicita::where('user_id', auth()->id())
+                ->orderBy('expired')
+                ->orderBy('created_at', 'desc')
+                ->paginate(config('web-ldap-admin.registrosPorPagina')),
+            'horas' => Solicita::horas(),
+        ]);
+    }
+
+    /**
+     * O próprio usuário cancela o seu acesso antes do prazo
+     */
+    public function cancelar(Request $request, Solicita $solicita)
+    {
+        $this->authorize('user');
+        abort_unless((int) $solicita->user_id === (int) auth()->id(), 403);
+
+        if ($solicita->expired) {
+            $request->session()->flash('alert-info', 'Esta solicitação já estava encerrada.');
+            return redirect('/solicitas/minhas');
+        }
+
+        try {
+            $solicita->encerrarAgora();
+            $request->session()->flash('alert-success',
+                "Seu acesso de administrador no computador {$solicita->computer} foi cancelado. Reinicie o computador para concluir.");
+        } catch (\Throwable $e) {
+            Log::error('Falha ao cancelar admin local da solicitação ' . $solicita->id . ': ' . $e->getMessage());
+            $request->session()->flash('alert-danger', 'Não foi possível cancelar o acesso agora. Tente novamente em alguns minutos.');
+        }
+
+        return redirect('/solicitas/minhas');
+    }
+
+    /**
+     * Revoga o privilégio antes do prazo (admin)
+     */
+    public function revogar(Request $request, Solicita $solicita)
+    {
+        $this->authorize('admin');
+
+        if ($solicita->expired) {
+            $request->session()->flash('alert-info', 'Esta solicitação já estava encerrada.');
+            return redirect('/solicitas');
+        }
+
+        $nome = $solicita->user->name ?? 'Usuário';
+        try {
+            $solicita->encerrarAgora();
+            $request->session()->flash('alert-success',
+                "Acesso revogado: {$nome} saiu do grupo {$solicita->grupoLdap()}.");
+        } catch (\Throwable $e) {
+            Log::error('Falha ao revogar admin local da solicitação ' . $solicita->id . ': ' . $e->getMessage());
+            $request->session()->flash('alert-danger',
+                "Não foi possível tirar {$nome} do grupo {$solicita->grupoLdap()}. A solicitação continua vigente; tente novamente.");
+        }
+
+        return redirect('/solicitas');
     }
 
     /**

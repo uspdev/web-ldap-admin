@@ -9,8 +9,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use App\Models\Solicita;
-use App\Ldap\User as LdapUser;
-use LdapRecord\Models\ActiveDirectory\Group as LdapGroupModel;
 
 class RevokeLocalAdminGroupJob implements ShouldQueue
 {
@@ -33,7 +31,7 @@ class RevokeLocalAdminGroupJob implements ShouldQueue
             }
 
             try {
-                $this->revogar($solicitacao);
+                $solicitacao->revogar();
                 $encerradas++;
             } catch (\Throwable $e) {
                 // não interrompe as demais; tenta de novo na próxima execução
@@ -42,34 +40,5 @@ class RevokeLocalAdminGroupJob implements ShouldQueue
         }
 
         return $encerradas;
-    }
-
-    protected function revogar(Solicita $solicitacao): void
-    {
-        $groupname = $solicitacao->grupoLdap();
-        $username = $solicitacao->user->username ?? null;
-
-        // se o mesmo usuário tem outra solicitação vigente para o mesmo grupo,
-        // não remove do grupo (só encerra esta)
-        $outraVigente = Solicita::abertas()
-            ->where('id', '!=', $solicitacao->id)
-            ->where('user_id', $solicitacao->user_id)
-            ->get()
-            ->contains(fn ($s) => $s->grupoLdap() === $groupname && $s->expiraEm()->isFuture());
-
-        if ($username && !$outraVigente) {
-            $ldapuser = LdapUser::obterUserPorUsername($username);
-            $group = LdapGroupModel::where('cn', '=', $groupname)->first();
-
-            if ($ldapuser && $group && $ldapuser->groups()->exists($group)) {
-                $group->members()->detach($ldapuser);
-            }
-        }
-
-        // encerra mesmo que o usuário/grupo não exista mais no LDAP,
-        // senão a solicitação ficaria aberta para sempre
-        $solicitacao->expired = true;
-        $solicitacao->revogado_em = now();
-        $solicitacao->save();
     }
 }

@@ -7,10 +7,7 @@ $menu = [
         'can' => 'user',
     ],
     [
-        'key' => 'solicitaContaAdmin', # menu dinâmico solicita conta admin
-    ],
-    [
-        'key' => 'solicitasAdmin', # menu dinâmico lista de solicitações (admin)
+        'key' => 'solicitaContaAdmin', # menu dinâmico (submenu) administrador do computador
     ],
     [
         'text' => 'Usuários Ldap',

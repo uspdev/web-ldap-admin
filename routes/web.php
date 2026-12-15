@@ -28,3 +28,6 @@ Route::post('configs', [ConfigController::class, 'update']);
 Route::get('solicita', [SolicitaController::class, 'create']);
 Route::post('solicita', [SolicitaController::class, 'store']);
 Route::get('solicitas', [SolicitaController::class, 'index']); # admin: vigentes e encerradas
+Route::get('solicitas/minhas', [SolicitaController::class, 'minhas']); # usuário: as próprias solicitações
+Route::post('solicitas/{solicita}/cancelar', [SolicitaController::class, 'cancelar']); # usuário: cancela a própria antes do prazo
+Route::post('solicitas/{solicita}/revogar', [SolicitaController::class, 'revogar']); # admin: revoga antes do prazo
