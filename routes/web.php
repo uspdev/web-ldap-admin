@@ -27,3 +27,4 @@ Route::post('configs', [ConfigController::class, 'update']);
 # Solicitação de conta de administração local do windows
 Route::get('solicita', [SolicitaController::class, 'create']);
 Route::post('solicita', [SolicitaController::class, 'store']);
+Route::get('solicitas', [SolicitaController::class, 'index']); # admin: vigentes e encerradas

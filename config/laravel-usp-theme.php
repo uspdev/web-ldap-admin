@@ -10,6 +10,9 @@ $menu = [
         'key' => 'solicitaContaAdmin', # menu dinâmico solicita conta admin
     ],
     [
+        'key' => 'solicitasAdmin', # menu dinâmico lista de solicitações (admin)
+    ],
+    [
         'text' => 'Usuários Ldap',
         'url' => 'ldapusers',
         'can' => 'manager',

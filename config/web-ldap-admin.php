@@ -26,8 +26,19 @@ return [
     # 0 = ninguém, 1 = todos, 2 = servidores (funcionários e docentes)
     'solicitaContaAdmin' => env('SOLICITA_CONTA_ADMIN', 0),
 
-    # Grupo que o usuário será adicionado para ao solicitar conta de admin
+    # Grupo fixo que o usuário será adicionado ao solicitar conta de admin
+    # (usado quando localAdminPorComputador = 0)
     'localAdminGroupLdap' => env('LOCAL_ADMIN_GROUP_LDAP', 'LOCAL_ADMIN'),
+
+    # 1 = cria/usa um grupo por computador (prefixo + nome do computador, ex.: admin-200-047411)
+    # 0 = usa o grupo fixo localAdminGroupLdap (comportamento antigo)
+    'localAdminPorComputador' => env('LOCAL_ADMIN_POR_COMPUTADOR', 1),
+
+    # Prefixo do grupo por computador
+    'localAdminGroupPrefix' => env('LOCAL_ADMIN_GROUP_PREFIX', 'admin-'),
+
+    # Duração (em horas) do privilégio de administrador local
+    'localAdminHoras' => env('LOCAL_ADMIN_HORAS', 3),
 
     # sincroniza ldap com dados do replicado durante o login da pessoa
     # 0 - não sincroniza durante login; 1 - sincroniza durante login

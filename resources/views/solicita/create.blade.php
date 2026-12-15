@@ -13,7 +13,7 @@
             <form method="post" action="{{ url('/solicita') }}">
                 @csrf
 
-                    Eu, <b>{{ auth()->user()->name }}</b>, número USP, <b>{{ auth()->user()->username }}</b>, solicito a liberação de meu perfil como administrador temporário (1 hora)
+                    Eu, <b>{{ auth()->user()->name }}</b>, número USP, <b>{{ auth()->user()->username }}</b>, solicito a liberação de meu perfil como administrador temporário ({{ $horas }} {{ $horas == 1 ? 'hora' : 'horas' }})
                     <br><br>
                     <input type="checkbox" name="ciencia1" value="yes">
                     Declaro ter ciência de que essa permissão me coloca sob inteira responsabilidade

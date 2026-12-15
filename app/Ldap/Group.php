@@ -8,7 +8,12 @@ use LdapRecord\Models\ActiveDirectory\User as LdapUser;
 
 class Group
 {
-    public static function createOrUpdate(string $name)
+    /**
+     * @param string $name cn do grupo
+     * @param bool $prefixarSamAccountName se true, sAMAccountName = 'GRUPO-' . $name (padrão antigo);
+     *        se false, sAMAccountName = $name (igual ao `samba-tool group add`), usado nos grupos de admin por computador
+     */
+    public static function createOrUpdate(string $name, bool $prefixarSamAccountName = true)
     {
         // invocado por:
         //     no login (LoginListener::handle -> User::criarOuAtualizarPorArray -> User::createOrUpdate -> Group::addMember)
@@ -18,7 +23,6 @@ class Group
         //     menu "Criar usuário" -> botão "Enviar Dados" (LdapUserController::store -> User::criarOuAtualizarPorArray -> User::createOrUpdate -> Group::addMember)
         //     menu "Sincronizar ..." -> botão "Sincronizar com replicado" -> botão "Sincronizar" (SincronizaReplicado::handle::sync -> User::criarOuAtualizarPorArray -> User::createOrUpdate -> Group::addMember)
         //     menu "Sincronizar ..." -> botão "Sincronizar com replicado" -> botão "Sincronizar" (SincronizaReplicado::handle::sync -> User::desativarUsers -> Group::addMember)
-        //     a cada 12 horas (RevokeLocalAdminGroupJob::handle)
         
         $name = trim($name);
         $group = LdapGroupModel::where('cn', '=', $name)->first();
@@ -26,7 +30,7 @@ class Group
             $group = new LdapGroupModel();
             $group->cn = $name;
             // vamos prefixar o nome do grupo de forma a não conflitar
-            $group->sAMAccountName = 'GRUPO-' . $name;
+            $group->sAMAccountName = $prefixarSamAccountName ? 'GRUPO-' . $name : $name;
 
             # Deixando essa linha temporariamente desativada pois está gerando o erro no login:
             # ldap_modify_batch(): Batch Modify: Invalid DN syntax at
@@ -68,6 +72,15 @@ class Group
         $before_groups = $user->groups()->get()->pluck('cn')->flatten()->toArray();
         $notRemoveGroups = explode(',', config('web-ldap-admin.notRemoveGroups'));
         $keep_groups = array_intersect($before_groups, $notRemoveGroups);
+
+        // grupos temporários de admin por computador (ex.: admin-200-047411) são removidos
+        // pelo RevokeLocalAdminGroupJob, não pela sincronização
+        $prefixoAdmin = config('web-ldap-admin.localAdminGroupPrefix');
+        if (config('web-ldap-admin.localAdminPorComputador') && $prefixoAdmin) {
+            $keep_groups = array_merge($keep_groups, array_filter($before_groups, function ($g) use ($prefixoAdmin) {
+                return is_string($g) && str_starts_with(strtolower($g), strtolower($prefixoAdmin));
+            }));
+        }
 
         $groups = array_merge($keep_groups, $groups);
 

@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Foundation\Inspiring;
+use Illuminate\Support\Facades\Schedule;
+use App\Jobs\RevokeLocalAdminGroupJob;
 
 /*
 |--------------------------------------------------------------------------
@@ -16,3 +18,13 @@ use Illuminate\Foundation\Inspiring;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->describe('Display an inspiring quote');
+
+// Remove do grupo de admin local os usuários cujas solicitações já expiraram
+Artisan::command('solicita:revogar', function () {
+    $total = (new RevokeLocalAdminGroupJob)->handle();
+    $this->info("Solicitações encerradas: {$total}");
+})->describe('Revoga privilégios temporários de administrador local expirados');
+
+// roda dentro do próprio processo do scheduler (não depende de queue worker).
+// Requer `php artisan schedule:work` ou cron com `php artisan schedule:run` a cada minuto.
+Schedule::command('solicita:revogar')->everyFiveMinutes();

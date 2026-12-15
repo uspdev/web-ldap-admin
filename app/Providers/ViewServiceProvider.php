@@ -45,6 +45,14 @@ class ViewServiceProvider extends ServiceProvider
                 \UspTheme::addMenu('solicitaContaAdmin', $menuContaAdmin);
             }
 
+            if (config('web-ldap-admin.solicitaContaAdmin') != 0) {
+                \UspTheme::addMenu('solicitasAdmin', [
+                    'text' => 'Solicitações de Administrador',
+                    'url' => 'solicitas',
+                    'can' => 'admin',
+                ]);
+            }
+
             // menu dinâmico badge indicando syncronização de login ativa
             if (config('web-ldap-admin.sincLdapLogin') == 1) {
                 $text = '<span class="badge badge-info">on <i class="fas fa-handshake"></i></span>';
